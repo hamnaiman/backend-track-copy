@@ -41,6 +41,9 @@ const userManualRoutes = require("./routes/usermanual.routes");
 const oppositionRoutes = require("./routes/oppositionRoutes");
 const adminDashboardRoutes = require("./routes/adminDashboardRoutes");
 
+// ✅ New route import
+const journalPdfRoutes = require("./routes/journalPdfRoutes");
+
 // ---------------- DB CONNECT ----------------
 connectDB();
 
@@ -54,7 +57,6 @@ app.use(
     crossOriginResourcePolicy: false
   })
 );
-
 
 /********************************************
  *  🌍 CORS CONFIG
@@ -81,8 +83,6 @@ app.use(morgan("dev"));
 
 /********************************************
  *  📁 STATIC FILES (UPLOADS)
- *  ⚠️ Used ONLY for logos / images
- *  TM Documents are stored in DB as buffer
  ********************************************/
 app.use(
   "/uploads",
@@ -135,6 +135,9 @@ app.use("/api/tm-form-entries", tmFormEntryRoutes);
 app.use("/api/user-manuals", userManualRoutes);
 app.use("/api/oppositions", oppositionRoutes);
 app.use("/api/admin", adminDashboardRoutes);
+
+// ✅ Mount the new journal PDF routes
+app.use("/api/journal-pdfs", journalPdfRoutes);
 
 /********************************************
  *  ❗ GLOBAL ERROR HANDLER

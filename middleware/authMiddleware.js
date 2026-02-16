@@ -4,13 +4,15 @@ const Agent = require("../models/agentModel");
 
 /* ================= PERMISSION MERGE ================= */
 const mergePermissions = (rolePerms = {}, overridePerms = {}) => ({
-  view: overridePerms?.view ?? rolePerms?.view ?? true,
+  view: overridePerms?.view ?? rolePerms?.view ?? false,
   add: overridePerms?.add ?? rolePerms?.add ?? false,
   edit: overridePerms?.edit ?? rolePerms?.edit ?? false,
   delete: overridePerms?.delete ?? rolePerms?.delete ?? false,
-  print: overridePerms?.print ?? rolePerms?.print ?? false
+  print: overridePerms?.print ?? rolePerms?.print ?? false,
+  setup: overridePerms?.setup ?? rolePerms?.setup ?? false
 });
 
+/* ================= MAIN AUTH ================= */
 const authMiddleware = async (req, res, next) => {
   try {
     const header = req.headers.authorization;
@@ -22,7 +24,7 @@ const authMiddleware = async (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
     /* =================================================
-       1️⃣ TRY USER / ADMIN (ORIGINAL LOGIC)
+       1️⃣ TRY USER / ADMIN
     ================================================= */
     const user = await User.findById(decoded.id).populate(
       "role",
@@ -45,8 +47,7 @@ const authMiddleware = async (req, res, next) => {
         userId: user.userId,
         fullName: user.fullName,
         email: user.email,
-
-        customerCode: user.customerCode, // ✅ STRING BASED (PEX-ADMIN)
+        customerCode: user.customerCode,
 
         role: {
           _id: user.role?._id,
@@ -61,7 +62,7 @@ const authMiddleware = async (req, res, next) => {
     }
 
     /* =================================================
-       2️⃣ TRY AGENT (NEW SUPPORT)
+       2️⃣ TRY AGENT
     ================================================= */
     const agent = await Agent.findById(decoded.id);
 
@@ -69,14 +70,12 @@ const authMiddleware = async (req, res, next) => {
       return res.status(401).json({ message: "Invalid token" });
     }
 
-    // 🔥 Normalize agent same as user
     req.user = {
       _id: agent._id,
       id: agent._id,
       userId: agent.userId,
       fullName: agent.agentName,
       email: agent.email,
-
       customerCode: agent.customerCode || "PEX-ADMIN",
 
       role: {
@@ -88,7 +87,8 @@ const authMiddleware = async (req, res, next) => {
         add: false,
         edit: false,
         delete: false,
-        print: false
+        print: false,
+        setup: false
       },
 
       isAgent: true
@@ -105,4 +105,24 @@ const authMiddleware = async (req, res, next) => {
   }
 };
 
-module.exports = authMiddleware;
+/* ================= PERMISSION CHECK MIDDLEWARE ================= */
+const requirePermission = (permissionKey) => {
+  return (req, res, next) => {
+    if (!req.user || !req.user.permissions) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    if (!req.user.permissions[permissionKey]) {
+      return res.status(403).json({
+        message: `You don't have ${permissionKey} permission`
+      });
+    }
+
+    next();
+  };
+};
+
+module.exports = {
+  authMiddleware,
+  requirePermission
+};
